@@ -80,6 +80,7 @@ export interface Coil {
   width: number;
   targetElong: number; // %
   groupKey: string;
+  extra?: Record<string, unknown>;
 }
 
 export interface CurvePoint {
