@@ -245,6 +245,8 @@ export type TransitionDist = Record<string, { base: number[]; ai: number[] }>;
 
 
 export interface OpcuaTag {
+  label?: string | null;
+  direction?: 'Input' | 'Output' | null;
   tag?: string | null;
   tags?: string[] | null;
   unit_scale?: number;

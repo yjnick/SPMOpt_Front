@@ -7,6 +7,8 @@ import type { OpcuaConfigInput, OpcuaStatus, OpcuaTag, OpcuaTestResult } from '.
 interface TagRow {
   id: number;
   key: string;
+  label: string;
+  direction: 'Input' | 'Output';
   names: string;
   scale: number;
 }
@@ -17,6 +19,8 @@ function toRows(tags: Record<string, OpcuaTag>): TagRow[] {
   return Object.entries(tags).map(([key, v]) => ({
     id: seq++,
     key,
+    label: v.label ?? '',
+    direction: v.direction ?? 'Input',
     names: (v.tags ?? [v.tag ?? '']).filter(Boolean).join(', '),
     scale: v.unit_scale ?? 1,
   }));
@@ -28,7 +32,12 @@ function toTags(rows: TagRow[]): Record<string, OpcuaTag> {
     const key = r.key.trim();
     const names = r.names.split(/[,，\s]+/).filter(Boolean);
     if (!key || !names.length) continue;
-    out[key] = names.length > 1 ? { tags: names, unit_scale: r.scale } : { tag: names[0], unit_scale: r.scale };
+    out[key] = {
+      label: r.label.trim() || null,
+      direction: r.direction,
+      ...(names.length > 1 ? { tags: names } : { tag: names[0] }),
+      unit_scale: r.scale,
+    };
   }
   return out;
 }
@@ -127,7 +136,23 @@ export default function OpcuaPanel() {
 
   const columns = [
     {
-      title: '逻辑量', width: 160,
+      title: '类别', width: 80, align: 'center' as const,
+      render: (_: unknown, r: TagRow) => (
+        <Tag color={r.direction === 'Output' ? 'green' : 'blue'} style={{ cursor: 'pointer' }}
+          onClick={() => setRows(rows.map((x) => (x.id === r.id ? { ...x, direction: x.direction === 'Output' ? 'Input' : 'Output' } : x)))}>
+          {r.direction === 'Output' ? 'Output' : 'Input'}
+        </Tag>
+      ),
+    },
+    {
+      title: '说明', width: 220,
+      render: (_: unknown, r: TagRow) => (
+        <Input size="small" value={r.label} placeholder="中文说明"
+          onChange={(e) => setRows(rows.map((x) => (x.id === r.id ? { ...x, label: e.target.value } : x)))} />
+      ),
+    },
+    {
+      title: '逻辑量', width: 150,
       render: (_: unknown, r: TagRow) => (
         <Input size="small" value={r.key} onChange={(e) => setRows(rows.map((x) => (x.id === r.id ? { ...x, key: e.target.value } : x)))} />
       ),
@@ -162,7 +187,7 @@ export default function OpcuaPanel() {
           </Tag>
         )}
         {status?.endpoint && <span className="kv">{status.endpoint}</span>}
-        {status && <span className="kv">{status.tagCount} 个点位 · 产线 {status.facility}</span>}
+        {status && <span className="kv">{status.mode === 'opcua' ? `网关加载 ${status.tagCount} 个点位` : `已配置 ${rows.length} 个点位`} · 产线 {status.facility}</span>}
         <Button size="small" icon={<ReloadOutlined />} onClick={() => run('status', async () => setStatus(await s.getOpcuaStatus()))}>刷新状态</Button>
       </Space>
       {status?.tip && <div className="kv" style={{ marginBottom: 10 }}>{status.tip}</div>}
@@ -187,12 +212,13 @@ export default function OpcuaPanel() {
 
       <div className="panel-title" style={{ marginTop: 8 }}>点位配置</div>
       <div className="kv" style={{ marginBottom: 8, fontSize: 12 }}>
-        系数含义：现场值 × 系数 = 系统单位（kN / % / m·min⁻¹）。多通道点位（如 IMPOC 屈服 5 通道）用逗号分隔，取中位数。
-        应用前必须配置：{REQUIRED}。写点位缺失不会阻止保存，但应用时会被拒绝。
+        默认点位来自 `MeasurementDescriptions_标注.csv` 中技术方案标注为“是”的点位，并按 Input/Output 分类。
+        系数含义：现场值 × 系数 = 系统单位（kN / % / m·min⁻¹ / ℃ / mm / MPa）。多通道点位（如 IMPOC 屈服 5 通道）用逗号分隔，取中位数。
+        应用前必须配置：{REQUIRED}。写点位与许可位不在标注表中，需要现场补充；缺失不会阻止保存，但应用时会被拒绝。
       </div>
       <Table size="small" rowKey="id" pagination={false} dataSource={rows} columns={columns} />
       <Space style={{ marginTop: 8 }}>
-        <Button size="small" icon={<PlusOutlined />} onClick={() => setRows([...rows, { id: seq++, key: '', names: '', scale: 1 }])}>新增点位</Button>
+        <Button size="small" icon={<PlusOutlined />} onClick={() => setRows([...rows, { id: seq++, key: '', label: '', direction: 'Input', names: '', scale: 1 }])}>新增点位</Button>
       </Space>
 
       <Space style={{ marginTop: 16 }} wrap>
