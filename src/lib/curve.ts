@@ -35,6 +35,7 @@ export interface TracePoint {
   entry: number;
   exit: number;
   elong: number;
+  bend: number;
 }
 
 /**
@@ -42,11 +43,11 @@ export interface TracePoint {
  * 采样间隔大于 1 m 时（演示加速）中间点用插值填充；焊缝尚未到达的点为 null。
  */
 export function mergeTrace(curve: CurvePoint[], trace: TracePoint[]): CurvePoint[] {
-  if (!trace.length) return curve.map((p) => ({ ...p, actForce: null, actEntry: null, actExit: null, actElong: null }));
+  if (!trace.length) return curve.map((p) => ({ ...p, actForce: null, actEntry: null, actExit: null, actElong: null, actBend: null }));
   const last = trace[trace.length - 1];
   let j = 0;
   return curve.map((p) => {
-    if (p.pos < trace[0].pos || p.pos > last.pos) return { ...p, actForce: null, actEntry: null, actExit: null, actElong: null };
+    if (p.pos < trace[0].pos || p.pos > last.pos) return { ...p, actForce: null, actEntry: null, actExit: null, actElong: null, actBend: null };
     while (j < trace.length - 1 && trace[j + 1].pos < p.pos) j++;
     const a = trace[j];
     const b = trace[Math.min(j + 1, trace.length - 1)];
@@ -59,6 +60,7 @@ export function mergeTrace(curve: CurvePoint[], trace: TracePoint[]): CurvePoint
       actEntry: lerp(a.entry, b.entry),
       actExit: lerp(a.exit, b.exit),
       actElong: lerp(a.elong, b.elong),
+      actBend: lerp(a.bend, b.bend),
     };
   });
 }

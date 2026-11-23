@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { App, Button, Col, Descriptions, Input, Modal, Row, Select, Space, Spin, Table, Tag } from 'antd';
+import { App, Button, Col, Descriptions, Divider, Input, Modal, Row, Select, Space, Spin, Table, Tag } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import { errText, useStore } from '../store/AppStore';
 import { appText } from '../components/ModeSwitch';
@@ -16,6 +16,10 @@ export default function HistoryPage() {
   const [detail, setDetail] = useState<SwitchEvent | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [reason, setReason] = useState('');
+  const [qDefect, setQDefect] = useState<'unknown' | 'yes' | 'no'>('unknown');
+  const [qPerf, setQPerf] = useState<'unknown' | 'yes' | 'no'>('unknown');
+  const [qQuality, setQQuality] = useState<'合格' | '降级' | '待检'>('待检');
+  const [qReason, setQReason] = useState('');
 
   // KPI 按钢种由后端统计；模式筛选只作用于列表
   useEffect(() => {
@@ -71,6 +75,10 @@ export default function HistoryPage() {
   const openDetail = async (e: SwitchEvent) => {
     setDetail(e);
     setReason(e.sampleReason ?? '');
+    setQDefect(e.defect == null ? 'unknown' : e.defect ? 'yes' : 'no');
+    setQPerf(e.perfOk == null ? 'unknown' : e.perfOk ? 'yes' : 'no');
+    setQQuality(e.quality);
+    setQReason('');
     setLoadingDetail(true);
     try {
       setDetail(await s.getEvent(e.id));
@@ -90,6 +98,19 @@ export default function HistoryPage() {
     if (!reason.trim()) { message.warning('请填写标记原因'); return; }
     s.tagSample(detail.id, type, reason.trim())
       .then((e) => { setDetail({ ...detail, sample: e.sample, sampleReason: e.sampleReason }); message.success(`已标记为${type}样本`); })
+      .catch((err) => message.error(errText(err)));
+  };
+
+  const saveQuality = () => {
+    if (!detail) return;
+    if (!qReason.trim()) { message.warning('请填写质量记录原因'); return; }
+    s.tagQuality(detail.id, {
+      defect: qDefect === 'unknown' ? undefined : qDefect === 'yes',
+      perfOk: qPerf === 'unknown' ? undefined : qPerf === 'yes',
+      quality: qQuality,
+      reason: qReason.trim(),
+    })
+      .then((e) => { setDetail({ ...detail, ...e }); message.success('质量结果已保存'); })
       .catch((err) => message.error(errText(err)));
   };
 
@@ -187,9 +208,12 @@ export default function HistoryPage() {
               <Descriptions.Item label="轧制力 当前/AI/实际">{detail.curForce} / {detail.aiForce} / {detail.actForce} kN</Descriptions.Item>
               <Descriptions.Item label="机理模型对照">{detailGroup?.mechanismForce ?? '—'} kN</Descriptions.Item>
               <Descriptions.Item label="过渡段 / 超差段">{Math.round(detail.transition)} m / {Math.round(detail.overLen)} m</Descriptions.Item>
+              <Descriptions.Item label="延伸率达标时间">{detail.timeToTarget == null ? '—' : `${detail.timeToTarget} s`}</Descriptions.Item>
               <Descriptions.Item label="限幅触发">{detail.limitHits} 次{detail.limitDetail?.length ? `：${detail.limitDetail.map((h) => `${h.reason} ${h.from}→${h.to}`).join('；')}` : ''}</Descriptions.Item>
               <Descriptions.Item label="人工修改">{detail.manualEdit ? `是${detail.manualDetail ? `：${Object.entries(detail.manualDetail).map(([k, v]) => `${k}=${String(v)}`).join('，')}` : ''}` : '否'}</Descriptions.Item>
               <Descriptions.Item label="质量结果">{detail.quality}</Descriptions.Item>
+              <Descriptions.Item label="缺陷">{detail.defect == null ? '未记录' : detail.defect ? '有' : '无'}</Descriptions.Item>
+              <Descriptions.Item label="性能合格">{detail.perfOk == null ? '未记录' : detail.perfOk ? '是' : '否'}</Descriptions.Item>
               <Descriptions.Item label="输入特征" span={2}>{featText || '—'}</Descriptions.Item>
             </Descriptions>
             <Space style={{ marginTop: 12 }}>
@@ -197,6 +221,18 @@ export default function HistoryPage() {
               <Button type="primary" onClick={() => mark('优选')}>标记为优选样本</Button>
               <Button danger onClick={() => mark('剔除')}>标记为剔除样本</Button>
               {detail.sample && <Tag color={detail.sample === '优选' ? 'green' : 'red'}>已标记：{detail.sample}（{detail.sampleReason}）</Tag>}
+            </Space>
+            <Divider style={{ margin: '12px 0' }} />
+            <Space wrap>
+              <span className="kv">质量记录（质检/化验回填）</span>
+              <Select size="small" value={qDefect} onChange={setQDefect} style={{ width: 110 }}
+                options={[{ value: 'unknown', label: '缺陷未检' }, { value: 'no', label: '无缺陷' }, { value: 'yes', label: '有缺陷' }]} />
+              <Select size="small" value={qPerf} onChange={setQPerf} style={{ width: 110 }}
+                options={[{ value: 'unknown', label: '性能未检' }, { value: 'yes', label: '性能合格' }, { value: 'no', label: '性能不合格' }]} />
+              <Select size="small" value={qQuality} onChange={setQQuality} style={{ width: 100 }}
+                options={[{ value: '待检', label: '待检' }, { value: '合格', label: '合格' }, { value: '降级', label: '降级' }]} />
+              <Input placeholder="质量记录原因（必填）" value={qReason} onChange={(e) => setQReason(e.target.value)} style={{ width: 300 }} />
+              <Button onClick={saveQuality}>保存质量结果</Button>
             </Space>
           </>
         )}

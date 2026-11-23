@@ -62,6 +62,7 @@ interface Store extends RuntimeState {
   refreshKpi: (grade?: string) => Promise<void>;
   getEvent: (id: string) => Promise<SwitchEvent>;
   tagSample: (id: string, sample: '优选' | '剔除', reason: string) => Promise<SwitchEvent>;
+  tagQuality: (id: string, body: { defect?: boolean; perfOk?: boolean; quality?: '合格' | '降级' | '待检'; reason: string }) => Promise<SwitchEvent>;
   reviewModels: (groups: string[]) => Promise<void>;
 }
 
@@ -162,7 +163,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const pos = d.weldPos as number;
           if (a && pos >= POS_START) {
             const tr = traceRef.current;
-            if (!tr.length || pos > tr[tr.length - 1].pos) tr.push({ pos, force: a.force, entry: a.entry, exit: a.exit, elong: a.elong });
+            if (!tr.length || pos > tr[tr.length - 1].pos) tr.push({ pos, force: a.force, entry: a.entry, exit: a.exit, elong: a.elong, bend: a.bending });
             setTraceVer((v) => v + 1);
           }
           setRt((r) => r && ({
@@ -259,6 +260,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setEvents((list) => list.map((x) => (x.id === id ? { ...x, sample: e.sample, sampleReason: e.sampleReason } : x)));
     return e;
   }, []);
+  const tagQuality = useCallback(async (id: string, body: { defect?: boolean; perfOk?: boolean; quality?: '合格' | '降级' | '待检'; reason: string }) => {
+    const e = await api<SwitchEvent>(`/events/${encodeURIComponent(id)}/quality`, { method: 'POST', body });
+    setEvents((list) => list.map((x) => (x.id === id ? { ...x, ...e } : x)));
+    return e;
+  }, []);
   const reviewModels = useCallback(async (gs: string[]) => { await api('/models/review', { method: 'POST', body: gs }); await refreshAlerts(); }, [refreshAlerts]);
 
   const value = useMemo<Store | null>(() => {
@@ -266,11 +272,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return {
       ...rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse,
       fetchInterlock, setMode, adoptAi, revertCurrent, overrideField, sim: sim as Store['sim'], setRunning, setModelOnline, setWeldSignal,
-      updateGroup, updateLimit, addGroup, removeGroup, updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, reviewModels,
+      updateGroup, updateLimit, addGroup, removeGroup, updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
     };
   }, [rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse, fetchInterlock,
     setMode, adoptAi, revertCurrent, overrideField, sim, setRunning, setModelOnline, setWeldSignal, updateGroup, updateLimit, addGroup, removeGroup,
-    updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, reviewModels]);
+    updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels]);
 
   if (!value) {
     return (

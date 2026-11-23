@@ -13,7 +13,7 @@ interface Row {
   field?: Field;
   unit?: string;
   group?: boolean;
-  actKey?: 'force' | 'entry' | 'exit' | 'elong';
+  actKey?: 'force' | 'entry' | 'exit' | 'elong' | 'bending';
   editable?: boolean;
   chart?: 'force' | 'tension';
 }
@@ -23,7 +23,7 @@ const ROWS: Row[] = [
   { key: 'force', label: '轧制力', field: 'force', unit: 'kN', actKey: 'force', editable: true, chart: 'force' },
   { key: 'entry', label: '入口张力', field: 'entryTension', unit: 'kN', actKey: 'entry', editable: true, chart: 'tension' },
   { key: 'exit', label: '出口张力', field: 'exitTension', unit: 'kN', actKey: 'exit', editable: true, chart: 'tension' },
-  { key: 'bend', label: '弯辊力', field: 'bending', unit: 'kN', editable: true },
+  { key: 'bend', label: '弯辊力', field: 'bending', unit: 'kN', actKey: 'bending', editable: true },
   { key: 'elong', label: '目标延伸率', unit: '%', actKey: 'elong' },
   { key: 'g2', label: '切换过程参数（四段式）', group: true },
   { key: 'liftDist', label: '预抬触发距离', field: 'liftDist', unit: 'm', editable: true, chart: 'tension' },
@@ -83,7 +83,7 @@ export default function MonitorPage() {
         const v = r.key === 'elong' ? s.nextCoil.targetElong.toFixed(2) : fmt(r.field && p?.ai[r.field]);
         if (r.key !== 'force' || !p || p.explain.lgbmForce === 0) return <span className="ai">{v}</span>;
         return (
-          <Tooltip title={<div>LightGBM：{p.explain.lgbmForce} kN<br />多元回归：{p.explain.mlrForce} kN<br />机理模型：{p.explain.mechanismForce} kN（偏差 {p.explain.mechanismDev}%）</div>}>
+          <Tooltip title={<div>LightGBM：{p.explain.lgbmForce} kN<br />多元回归：{p.explain.mlrForce} kN<br />机理模型：{p.explain.mechanismForce} kN（偏差 {p.explain.mechanismDev}%）{p.explain.forceInterval?.length === 2 && <><br />预测区间 10–90%：{p.explain.forceInterval[0]}–{p.explain.forceInterval[1]} kN</>}</div>}>
             <span className="ai" style={{ borderBottom: '1px dashed' }}>{v}</span>
           </Tooltip>
         );

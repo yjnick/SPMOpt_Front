@@ -91,10 +91,13 @@ export interface CurvePoint {
   aiEntry: number;
   curExit: number;
   aiExit: number;
+  curBend: number;
+  aiBend: number;
   actForce: number | null;
   actEntry: number | null;
   actExit: number | null;
   actElong: number | null;
+  actBend: number | null;
 }
 
 export interface LimitHit {
@@ -110,6 +113,7 @@ export interface Explain {
   mechanismForce: number;
   mechanismDev: number; // %
   topFeatures: Record<string, unknown>[];
+  forceInterval?: number[]; // 轧制力 10%–90% 预测区间 kN
 }
 
 /** 预设计算结果（下一卷） */
@@ -198,9 +202,12 @@ export interface SwitchEvent {
   actForce: number;
   transition: number; // 过渡段 m
   overLen: number; // 超差段 m
+  timeToTarget?: number | null; // 延伸率达标时间 s
   limitHits: number;
   manualEdit: boolean;
   quality: '合格' | '降级' | '待检';
+  defect?: boolean | null; // 浪形/表面缺陷
+  perfOk?: boolean | null; // 成品性能合格
   modelVersion: string;
   sample?: '优选' | '剔除' | null;
   sampleReason?: string | null;
