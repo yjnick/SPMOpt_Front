@@ -36,8 +36,9 @@ export default function HistoryPage() {
   const kpi = s.kpi;
   const pct = (v: number, base: number) => (base ? `${(((v - base) / base) * 100).toFixed(0)}%` : '—');
 
-  const distGrades = Object.keys(s.dist).filter((g) => s.dist[g].base.length || s.dist[g].ai.length);
-  const five = (a: number[]) => (a.length === 5 ? a : null);
+  // 箱线图要求两组都有五数概括；缺一侧时 ECharts 会因 null 数据抛错，先过滤
+  const five = (a?: number[]) => (a && a.length === 5 ? a : null);
+  const distGrades = Object.keys(s.dist).filter((g) => five(s.dist[g].base) && five(s.dist[g].ai));
   const boxOption = {
     backgroundColor: 'transparent',
     legend: { top: 0, textStyle: { color: '#cbd5e1' } },

@@ -43,7 +43,7 @@ export default function SwitchCurve({ points, exec, lineSpeed = 120, weldPos, ta
     backgroundColor: 'transparent',
     animation: false,
     tooltip: { trigger: 'axis', valueFormatter: (v: number) => (typeof v === 'number' ? v.toFixed(v < 10 ? 3 : 1) : '—') },
-    legend: { top: 0, textStyle: { color: '#cbd5e1' }, itemWidth: 16 },
+    legend: { top: 0, type: 'scroll', textStyle: { color: '#cbd5e1' }, itemWidth: 14, itemGap: 8, pageIconSize: 10 },
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     grid: [
       { left: 56, right: 56, top: 34, height: '44%' },
@@ -57,7 +57,14 @@ export default function SwitchCurve({ points, exec, lineSpeed = 120, weldPos, ta
     })),
     yAxis: [
       { type: 'value', gridIndex: 0, name: '轧制力 kN', scale: true, nameTextStyle: { color: '#94a3b8' }, axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: '#1f2937' } } },
-      { type: 'value', gridIndex: 0, name: '延伸率 %', scale: true, position: 'right', nameTextStyle: { color: '#94a3b8' }, axisLabel: { color: '#94a3b8' }, splitLine: { show: false } },
+      {
+        type: 'value', gridIndex: 0, name: '延伸率 %', scale: true, position: 'right',
+        nameTextStyle: { color: '#94a3b8' }, splitLine: { show: false },
+        // 延伸率波动很小，固定按目标值扩边，避免自动缩放后刻度全变成同一个数
+        min: (v: { min: number }) => Math.floor((Math.min(v.min, targetElong) - 0.1) * 100) / 100,
+        max: (v: { max: number }) => Math.ceil((Math.max(v.max, targetElong) + 0.1) * 100) / 100,
+        axisLabel: { color: '#94a3b8', formatter: (v: number) => v.toFixed(2) },
+      },
       { type: 'value', gridIndex: 1, name: '张力 kN', scale: true, nameTextStyle: { color: '#94a3b8' }, axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: '#1f2937' } } },
     ],
     series: [
