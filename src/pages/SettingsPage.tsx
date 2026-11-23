@@ -5,6 +5,7 @@ import { errText, useStore } from '../store/AppStore';
 import { appText } from '../components/ModeSwitch';
 import AddGradeModal from '../components/AddGradeModal';
 import SystemParamsPanel from '../components/SystemParamsPanel';
+import OpcuaPanel from '../components/OpcuaPanel';
 import type { GroupCreate, ModelGroup, SafetyLimit, SetPoint } from '../types';
 
 function statusTag(g: ModelGroup, shadowThreshold: number) {
@@ -193,6 +194,7 @@ export default function SettingsPage() {
           { key: 'cmp', label: '设定对照表', children: tabCompare },
           { key: 'lim', label: '安全限幅表', children: tabLimit },
           { key: 'sys', label: '系统参数', children: tabSys },
+          { key: 'opcua', label: 'OPC UA', children: <OpcuaPanel /> },
         ]} />
       </div>
 

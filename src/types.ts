@@ -242,3 +242,52 @@ export interface Drift {
 
 /** 箱线图：按钢种的五数概括（可能为空数组） */
 export type TransitionDist = Record<string, { base: number[]; ai: number[] }>;
+
+
+export interface OpcuaTag {
+  tag?: string | null;
+  tags?: string[] | null;
+  unit_scale?: number;
+}
+
+export interface OpcuaConfig {
+  endpoint: string;
+  nodePrefix: string;
+  username?: string | null;
+  passwordSet: boolean;
+  tickMs: number;
+  clockSkewMaxMs: number;
+  tags: Record<string, OpcuaTag>;
+}
+
+export interface OpcuaConfigInput {
+  endpoint: string;
+  nodePrefix: string;
+  username?: string | null;
+  password?: string | null;
+  tickMs: number;
+  clockSkewMaxMs: number;
+  tags: Record<string, OpcuaTag>;
+}
+
+export interface OpcuaTestItem {
+  key: string;
+  ok: boolean;
+  text: string;
+  value?: unknown;
+}
+
+export interface OpcuaTestResult {
+  ok: boolean;
+  error?: string | null;
+  items: OpcuaTestItem[];
+}
+
+export interface OpcuaStatus {
+  mode: 'sim' | 'opcua';
+  connected: boolean;
+  endpoint?: string | null;
+  facility: string;
+  tagCount: number;
+  tip?: string | null;
+}

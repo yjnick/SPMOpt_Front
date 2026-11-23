@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Button, Spin } from 'antd';
 import type {
   Alert, Coil, CurvePoint, Drift, GroupCreate, InterlockResult, Kpi, ModelGroup, Role, RunMode, RuntimeState, SafetyLimit,
-  SetPoint, SwitchEvent, SystemParams, TransitionDist, WeldSignal,
+  SetPoint, SwitchEvent, SystemParams, TransitionDist, WeldSignal, OpcuaConfig, OpcuaConfigInput,
+  OpcuaStatus, OpcuaTestResult,
 } from '../types';
 import { api, ApiError, getRole, getUser, setRoleStorage, setUserStorage } from '../api/client';
 import { connectWs, type WsMessage } from '../api/ws';
@@ -64,6 +65,12 @@ interface Store extends RuntimeState {
   tagSample: (id: string, sample: '优选' | '剔除', reason: string) => Promise<SwitchEvent>;
   tagQuality: (id: string, body: { defect?: boolean; perfOk?: boolean; quality?: '合格' | '降级' | '待检'; reason: string }) => Promise<SwitchEvent>;
   reviewModels: (groups: string[]) => Promise<void>;
+  getOpcuaConfig: () => Promise<OpcuaConfig>;
+  saveOpcuaConfig: (body: OpcuaConfigInput) => Promise<OpcuaConfig>;
+  getOpcuaStatus: () => Promise<OpcuaStatus>;
+  testOpcua: (body?: OpcuaConfigInput) => Promise<OpcuaTestResult>;
+  applyOpcua: () => Promise<OpcuaStatus>;
+  useSim: () => Promise<OpcuaStatus>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -266,6 +273,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return e;
   }, []);
   const reviewModels = useCallback(async (gs: string[]) => { await api('/models/review', { method: 'POST', body: gs }); await refreshAlerts(); }, [refreshAlerts]);
+  const getOpcuaConfig = useCallback(() => api<OpcuaConfig>('/opcua/config'), []);
+  const saveOpcuaConfig = useCallback((body: OpcuaConfigInput) =>
+    api<OpcuaConfig>('/opcua/config', { method: 'PUT', body }), []);
+  const getOpcuaStatus = useCallback(() => api<OpcuaStatus>('/opcua/status'), []);
+  const testOpcua = useCallback((body?: OpcuaConfigInput) =>
+    api<OpcuaTestResult>('/opcua/test', { method: 'POST', body: body ?? null }), []);
+  const applyOpcua = useCallback(async () => {
+    const st = await api<OpcuaStatus>('/opcua/apply', { method: 'POST', query: { confirm: true } });
+    await refreshState();
+    return st;
+  }, [refreshState]);
+  const useSim = useCallback(async () => {
+    const st = await api<OpcuaStatus>('/opcua/use-sim', { method: 'POST', query: { confirm: true } });
+    await refreshState();
+    return st;
+  }, [refreshState]);
 
   const value = useMemo<Store | null>(() => {
     if (!rt || !params) return null;
@@ -273,10 +296,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse,
       fetchInterlock, setMode, adoptAi, revertCurrent, overrideField, sim: sim as Store['sim'], setRunning, setModelOnline, setWeldSignal,
       updateGroup, updateLimit, addGroup, removeGroup, updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
+      getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim,
     };
   }, [rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse, fetchInterlock,
     setMode, adoptAi, revertCurrent, overrideField, sim, setRunning, setModelOnline, setWeldSignal, updateGroup, updateLimit, addGroup, removeGroup,
-    updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels]);
+    updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
+    getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim]);
 
   if (!value) {
     return (
