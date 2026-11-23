@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { Select, Tooltip } from 'antd';
+import { Input, Select, Tooltip } from 'antd';
 import { useStore } from './store/AppStore';
 import { ROLE_LABEL } from './lib/defaults';
 import type { Role } from './types';
@@ -10,7 +10,7 @@ import HistoryPage from './pages/HistoryPage';
 import tagalLogo from './assets/tagal-logo.png';
 
 export default function App() {
-  const { mode, modelOnline, modelVersion, clockOk, connected, role, setRole } = useStore();
+  const { mode, modelOnline, modelVersion, clockOk, connected, role, setRole, user, setUser } = useStore();
   return (
     <div className={`app ${mode === 'auto' ? 'auto-mode' : ''}`}>
       <header className="topbar">
@@ -33,9 +33,13 @@ export default function App() {
           <Tooltip title="L2 / PDA 时间戳偏差监控">
             <span><span className={`dot ${clockOk ? 'ok' : 'warn'}`} />对时{clockOk ? '正常' : '偏差超限'}</span>
           </Tooltip>
-          <Tooltip title="开发期角色（X-Role 请求头），生产环境由统一认证提供">
+          <Tooltip title="开发期身份（X-Role / X-User 请求头），生产环境由统一认证提供">
             <Select<Role> size="small" value={role} onChange={setRole} style={{ width: 110 }}
               options={(Object.keys(ROLE_LABEL) as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
+          </Tooltip>
+          <Tooltip title="操作人（写入审计与留痕）">
+            <Input size="small" defaultValue={user} style={{ width: 100 }} onBlur={(e) => setUser(e.target.value)}
+              onPressEnter={(e) => setUser((e.target as HTMLInputElement).value)} />
           </Tooltip>
           <span>运行模式：</span>
           <ModeSwitch />

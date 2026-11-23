@@ -5,7 +5,7 @@ import type {
   Alert, Coil, CurvePoint, Drift, GroupCreate, InterlockResult, Kpi, ModelGroup, Role, RunMode, RuntimeState, SafetyLimit,
   SetPoint, SwitchEvent, SystemParams, TransitionDist, WeldSignal,
 } from '../types';
-import { api, ApiError, getRole, setRoleStorage } from '../api/client';
+import { api, ApiError, getRole, getUser, setRoleStorage, setUserStorage } from '../api/client';
 import { connectWs, type WsMessage } from '../api/ws';
 import { mergeTrace, POS_START, type TracePoint } from '../lib/curve';
 
@@ -19,6 +19,8 @@ interface Store extends RuntimeState {
   connected: boolean;
   role: Role;
   setRole: (r: Role) => void;
+  user: string;
+  setUser: (u: string) => void;
 
   /** 下一卷曲线：后端下发的设定曲线 + 本卷实时采样插值得到的实测列 */
   curve: CurvePoint[];
@@ -81,6 +83,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [role, setRoleState] = useState<Role>(getRole());
+  const [user, setUserState] = useState<string>(getUser());
   const [groups, setGroups] = useState<ModelGroup[]>([]);
   const [params, setParams] = useState<SystemParams | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -202,6 +205,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ---------- 操作 ----------
   const setRole = useCallback((r: Role) => { setRoleStorage(r); setRoleState(r); }, []);
+  const setUser = useCallback((u: string) => { const v = u.trim() || 'demo'; setUserStorage(v); setUserState(v); }, []);
 
   const fetchInterlock = useCallback(() => api<InterlockResult>('/runtime/interlock'), []);
   const setMode = useCallback(async (m: RunMode, confirm = false) => {
@@ -260,11 +264,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store | null>(() => {
     if (!rt || !params) return null;
     return {
-      ...rt, connected, role, setRole, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse,
+      ...rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse,
       fetchInterlock, setMode, adoptAi, revertCurrent, overrideField, sim: sim as Store['sim'], setRunning, setModelOnline, setWeldSignal,
       updateGroup, updateLimit, addGroup, removeGroup, updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, reviewModels,
     };
-  }, [rt, connected, role, setRole, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse, fetchInterlock,
+  }, [rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse, fetchInterlock,
     setMode, adoptAi, revertCurrent, overrideField, sim, setRunning, setModelOnline, setWeldSignal, updateGroup, updateLimit, addGroup, removeGroup,
     updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, reviewModels]);
 

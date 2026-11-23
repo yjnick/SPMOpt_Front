@@ -22,6 +22,9 @@ export function setRoleStorage(r: Role) {
 export function getUser(): string {
   return localStorage.getItem(USER_KEY) ?? 'demo';
 }
+export function setUserStorage(u: string) {
+  localStorage.setItem(USER_KEY, u);
+}
 
 export class ApiError extends Error {
   status: number;
