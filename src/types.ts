@@ -161,6 +161,8 @@ export interface RuntimeState {
   aiAdopted: boolean;
   manualOverride: Partial<SetPoint>;
   actual: Actual | null;
+  baselineCC?: { entryTension: number | null; exitTension: number | null } | null;
+  pdiElong?: number | null;
   calcMs: number;
   running: boolean;
 }
@@ -292,4 +294,10 @@ export interface OpcuaStatus {
   facility: string;
   tagCount: number;
   tip?: string | null;
+}
+
+
+export interface OpcuaValues {
+  mode: 'sim' | 'opcua';
+  values: Record<string, unknown>;
 }

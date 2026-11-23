@@ -179,6 +179,18 @@ export default function MonitorPage() {
               <span className="kv">适用状态</span>
               <span className="v"><span className={`dot ${appCls}`} />{appText(app)}{p?.borrowFrom ? `（借用 ${p.borrowFrom}）` : ''}{p ? `（置信度 ${p.confidence.toFixed(2)}）` : ''}</span>
               <span className="kv">预设计算耗时</span><span className="v">{(s.calcMs / 1000).toFixed(1)} s</span>
+              {s.baselineCC && (s.baselineCC.entryTension != null || s.baselineCC.exitTension != null) && (
+                <>
+                  <span className="kv">L2 CC 预设</span>
+                  <span className="v">入口 {fmt(s.baselineCC.entryTension)} / 出口 {fmt(s.baselineCC.exitTension)} kN</span>
+                </>
+              )}
+              {s.pdiElong != null && (
+                <>
+                  <span className="kv">PDI 目标延伸率</span>
+                  <span className="v">{s.pdiElong.toFixed(2)}%</span>
+                </>
+              )}
             </div>
           </Col>
           <Col>

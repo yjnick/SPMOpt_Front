@@ -4,7 +4,7 @@ import { Button, Spin } from 'antd';
 import type {
   Alert, Coil, CurvePoint, Drift, GroupCreate, InterlockResult, Kpi, ModelGroup, Role, RunMode, RuntimeState, SafetyLimit,
   SetPoint, SwitchEvent, SystemParams, TransitionDist, WeldSignal, OpcuaConfig, OpcuaConfigInput,
-  OpcuaStatus, OpcuaTestResult,
+  OpcuaStatus, OpcuaTestResult, OpcuaValues,
 } from '../types';
 import { api, ApiError, getRole, getUser, setRoleStorage, setUserStorage } from '../api/client';
 import { connectWs, type WsMessage } from '../api/ws';
@@ -71,6 +71,7 @@ interface Store extends RuntimeState {
   testOpcua: (body?: OpcuaConfigInput) => Promise<OpcuaTestResult>;
   applyOpcua: () => Promise<OpcuaStatus>;
   useSim: () => Promise<OpcuaStatus>;
+  getOpcuaValues: () => Promise<OpcuaValues>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -289,6 +290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await refreshState();
     return st;
   }, [refreshState]);
+  const getOpcuaValues = useCallback(() => api<OpcuaValues>('/opcua/values'), []);
 
   const value = useMemo<Store | null>(() => {
     if (!rt || !params) return null;
@@ -296,12 +298,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse,
       fetchInterlock, setMode, adoptAi, revertCurrent, overrideField, sim: sim as Store['sim'], setRunning, setModelOnline, setWeldSignal,
       updateGroup, updateLimit, addGroup, removeGroup, updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
-      getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim,
+      getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim, getOpcuaValues,
     };
   }, [rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse, fetchInterlock,
     setMode, adoptAi, revertCurrent, overrideField, sim, setRunning, setModelOnline, setWeldSignal, updateGroup, updateLimit, addGroup, removeGroup,
     updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
-    getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim]);
+    getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim, getOpcuaValues]);
 
   if (!value) {
     return (

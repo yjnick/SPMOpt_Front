@@ -58,6 +58,7 @@ export default function OpcuaPanel() {
   const [clockSkew, setClockSkew] = useState(500);
   const [rows, setRows] = useState<TagRow[]>([]);
   const [test, setTest] = useState<OpcuaTestResult | null>(null);
+  const [values, setValues] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = async () => {
@@ -71,6 +72,7 @@ export default function OpcuaPanel() {
     setClockSkew(c.clockSkewMaxMs);
     setRows(toRows(c.tags));
     setStatus(st);
+    if (st.mode === 'opcua') setValues((await s.getOpcuaValues()).values);
   };
 
   useEffect(() => {
@@ -99,6 +101,19 @@ export default function OpcuaPanel() {
     }
   };
 
+  const fmtValue = (v: unknown) => {
+    if (v === null || v === undefined) return '—';
+    if (typeof v === 'boolean') return v ? '是' : '否';
+    if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
+    return String(v);
+  };
+
+  const refreshValues = () => run('values', async () => {
+    const r = await s.getOpcuaValues();
+    setValues(r.values);
+    if (r.mode === 'sim') message.info('仿真模式没有现场值，连接 PLC 后可读取');
+  });
+
   const doTest = () => run('test', async () => {
     setTest(await s.testOpcua(body()));
   });
@@ -120,6 +135,7 @@ export default function OpcuaPanel() {
       setPasswordSet(c.passwordSet);
       setPassword('');
       setStatus(await s.applyOpcua());
+      setValues((await s.getOpcuaValues()).values);
       message.success('已切换到 OPC UA 网关');
     }),
   });
@@ -171,6 +187,10 @@ export default function OpcuaPanel() {
       ),
     },
     {
+      title: '当前值', width: 100, align: 'right' as const,
+      render: (_: unknown, r: TagRow) => <span className="kv">{fmtValue(values[r.key])}</span>,
+    },
+    {
       title: '', width: 48, align: 'center' as const,
       render: (_: unknown, r: TagRow) => (
         <Button size="small" type="text" danger icon={<DeleteOutlined />} onClick={() => setRows(rows.filter((x) => x.id !== r.id))} />
@@ -189,6 +209,7 @@ export default function OpcuaPanel() {
         {status?.endpoint && <span className="kv">{status.endpoint}</span>}
         {status && <span className="kv">{status.mode === 'opcua' ? `网关加载 ${status.tagCount} 个点位` : `已配置 ${rows.length} 个点位`} · 产线 {status.facility}</span>}
         <Button size="small" icon={<ReloadOutlined />} onClick={() => run('status', async () => setStatus(await s.getOpcuaStatus()))}>刷新状态</Button>
+        <Button size="small" icon={<ReloadOutlined />} loading={busy === 'values'} onClick={() => void refreshValues()}>读取当前值</Button>
       </Space>
       {status?.tip && <div className="kv" style={{ marginBottom: 10 }}>{status.tip}</div>}
 
