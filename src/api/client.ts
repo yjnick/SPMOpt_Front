@@ -61,7 +61,8 @@ export async function api<T>(path: string, init: Init = {}): Promise<T> {
   try {
     res = await fetch(`${API}${path}${qs}`, {
       method: init.method ?? 'GET',
-      headers: { 'Content-Type': 'application/json', 'X-Role': getRole(), 'X-User': getUser() },
+      // 请求头只能是 ISO-8859-1；操作人可能是中文，统一做 UTF-8 百分号编码，后端解码
+      headers: { 'Content-Type': 'application/json', 'X-Role': getRole(), 'X-User': encodeURIComponent(getUser()) },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
   } catch (e) {
