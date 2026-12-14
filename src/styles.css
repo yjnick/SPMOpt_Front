@@ -90,3 +90,23 @@ body {
 .param-table th { width: 240px; font-weight: 500; background: #141c26; color: #cbd5e1; }
 .param-table td.val { width: 140px; font-variant-numeric: tabular-nums; color: #e5e7eb; }
 .param-table td.help { color: #94a3b8; font-size: 12px; }
+
+/* 系统日志 */
+.log-view {
+  height: calc(100vh - 220px);
+  overflow: auto;
+  background: #0b1220;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+.log-line { line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.log-time { color: #64748b; margin-right: 8px; }
+.log-level { display: inline-block; width: 64px; font-weight: 600; }
+.log-logger { color: #a78bfa; margin-right: 8px; }
+.log-DEBUG { color: #64748b; }
+.log-INFO { color: #93c5fd; }
+.log-WARNING { color: #fbbf24; }
+.log-ERROR, .log-CRITICAL { color: #f87171; }

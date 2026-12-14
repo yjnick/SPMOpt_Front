@@ -7,10 +7,16 @@ import ModeSwitch from './components/ModeSwitch';
 import MonitorPage from './pages/MonitorPage';
 import SettingsPage from './pages/SettingsPage';
 import HistoryPage from './pages/HistoryPage';
+import LogsPage from './pages/LogsPage';
 import tagalLogo from './assets/tagal-logo.png';
 
 export default function App() {
-  const { mode, modelOnline, modelVersion, clockOk, connected, role, setRole, user, setUser } = useStore();
+  const { mode, modelOnline, modelVersion, clockOk, connected, role, setRole, user, setUser,
+    gatewayMode, gatewayConnected, gatewayWriteReady } = useStore();
+  const gatewayText = gatewayMode === 'sim'
+    ? '仿真'
+    : gatewayConnected ? (gatewayWriteReady ? '现场·可写' : '现场·只读') : '现场断开';
+  const gatewayDot = gatewayMode === 'sim' ? 'warn' : gatewayConnected ? (gatewayWriteReady ? 'ok' : 'warn') : 'err';
   return (
     <div className={`app ${mode === 'auto' ? 'auto-mode' : ''}`}>
       <header className="topbar">
@@ -22,8 +28,16 @@ export default function App() {
           <NavLink to="/monitor">切换监控</NavLink>
           <NavLink to="/settings">设定参数表</NavLink>
           <NavLink to="/history">运行记录</NavLink>
+          <NavLink to="/logs">系统日志</NavLink>
         </nav>
         <div className="status">
+          <Tooltip title={gatewayMode === 'sim'
+            ? '仿真网关：焊缝与实测由后端仿真生成，不连 PLC'
+            : (gatewayConnected
+              ? (gatewayWriteReady ? '现场 OPC UA：测量与写入点位齐全，可自动下发' : '现场 OPC UA：只读监测，缺写入点位，自动模式被禁止')
+              : '现场 OPC UA 连接断开')}>
+            <span><span className={`dot ${gatewayDot}`} />网关{gatewayText}</span>
+          </Tooltip>
           <Tooltip title="与后端的实时推送连接">
             <span><span className={`dot ${connected ? 'ok' : 'err'}`} />推送{connected ? '已连接' : '断开'}</span>
           </Tooltip>
@@ -49,6 +63,7 @@ export default function App() {
         <Route path="/monitor" element={<MonitorPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/history" element={<HistoryPage />} />
+        <Route path="/logs" element={<LogsPage />} />
         <Route path="*" element={<Navigate to="/monitor" replace />} />
       </Routes>
     </div>

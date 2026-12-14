@@ -109,5 +109,5 @@ export default function ModeSwitch() {
 }
 
 export function appText(a: string) {
-  return { normal: '正常', similar: '相似钢种映射', mechanism: '机理估算', fallback: '已回退原方式' }[a] ?? a;
+  return { normal: '正常', similar: '相似钢种映射', mechanism: '无训练模型（查表）', fallback: '已回退原方式' }[a] ?? a;
 }

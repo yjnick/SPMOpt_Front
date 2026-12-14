@@ -42,7 +42,7 @@ function toTags(rows: TagRow[]): Record<string, OpcuaTag> {
   return out;
 }
 
-const REQUIRED = 'force、entry_mea、exit_mea、bending、elong_act、line_speed、force_set、entry_set、exit_set';
+const WRITE_TAGS = ['force_set', 'entry_set', 'exit_set'];
 
 /** OPC UA 连接与点位配置：测试连接、保存、应用切换、切回仿真 */
 export default function OpcuaPanel() {
@@ -60,6 +60,8 @@ export default function OpcuaPanel() {
   const [test, setTest] = useState<OpcuaTestResult | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [currentCoil, setCurrentCoil] = useState('');
+  const [nextCoil, setNextCoil] = useState('');
 
   const load = async () => {
     const [c, st] = await Promise.all([s.getOpcuaConfig(), s.getOpcuaStatus()]);
@@ -72,6 +74,8 @@ export default function OpcuaPanel() {
     setClockSkew(c.clockSkewMaxMs);
     setRows(toRows(c.tags));
     setStatus(st);
+    setCurrentCoil(st.currentCoil ?? '');
+    setNextCoil(st.nextCoil ?? '');
     if (st.mode === 'opcua') setValues((await s.getOpcuaValues()).values);
   };
 
@@ -80,6 +84,8 @@ export default function OpcuaPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 以当前编辑行为准，提示本次“保存并连接”会不会进入只读监测
+  const writeMissing = WRITE_TAGS.filter((k) => !rows.some((r) => r.key === k && r.names.trim()));
   const body = (): OpcuaConfigInput => ({
     endpoint: endpoint.trim(),
     nodePrefix: nodePrefix.trim(),
@@ -125,19 +131,36 @@ export default function OpcuaPanel() {
     message.success('OPC UA 配置已保存');
   });
 
+  const coils = () => {
+    const cur = currentCoil.trim();
+    const nxt = nextCoil.trim();
+    return cur && nxt ? { current: cur, next: nxt } : undefined;
+  };
+
   const doApply = () => modal.confirm({
     title: '应用 OPC UA 配置并切换网关？',
-    content: '将断开仿真网关并连接 PLC。连接失败会自动恢复原网关；切换后运行模式回到手动。',
+    content: '将断开仿真网关并连接 PLC。连接失败会自动恢复原网关；切换后运行模式回到手动。'
+      + (writeMissing.length ? ` 当前缺写入点位 ${writeMissing.join('、')}，将以只读监测运行，自动模式不可用。` : ''),
     okText: '保存并连接',
     okButtonProps: { danger: true },
     onOk: () => run('apply', async () => {
       const c = await s.saveOpcuaConfig(body());
       setPasswordSet(c.passwordSet);
       setPassword('');
-      setStatus(await s.applyOpcua());
+      setStatus(await s.applyOpcua(undefined, coils()));
       setValues((await s.getOpcuaValues()).values);
-      message.success('已切换到 OPC UA 网关');
+      message.success(writeMissing.length ? '已切换到 OPC UA 网关（只读监测）' : '已切换到 OPC UA 网关');
     }),
+  });
+
+  const doSetCoils = () => run('coils', async () => {
+    const c = coils();
+    if (!c) {
+      message.warning('请同时填写当前卷号和下一卷号');
+      return;
+    }
+    setStatus(await s.setOpcuaCoils(c));
+    message.success(`卷号已更新：${c.current} → ${c.next}`);
   });
 
   const doSim = () => modal.confirm({
@@ -202,8 +225,10 @@ export default function OpcuaPanel() {
     <div style={{ maxWidth: 1080 }}>
       <Space style={{ marginBottom: 10 }} wrap>
         {status && (
-          <Tag color={status.mode === 'opcua' ? (status.connected ? 'green' : 'red') : 'blue'}>
-            {status.mode === 'opcua' ? (status.connected ? '现场 OPC UA 已连接' : '现场 OPC UA 断开') : '仿真网关'}
+          <Tag color={status.mode === 'opcua' ? (status.connected ? (status.writeReady ? 'green' : 'gold') : 'red') : 'blue'}>
+            {status.mode === 'opcua'
+              ? (status.connected ? (status.writeReady ? '现场 OPC UA 已连接（可写）' : '现场 OPC UA 只读监测') : '现场 OPC UA 断开')
+              : '仿真网关'}
           </Tag>
         )}
         {status?.endpoint && <span className="kv">{status.endpoint}</span>}
@@ -215,7 +240,7 @@ export default function OpcuaPanel() {
 
       <Space wrap style={{ marginBottom: 12 }}>
         <span className="kv">PLC 地址</span>
-        <Input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} style={{ width: 260 }} placeholder="opc.tcp://host:4840" />
+        <Input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} style={{ width: 260 }} placeholder="opc.tcp://192.168.x.x:4840" />
         <span className="kv">节点前缀</span>
         <Input value={nodePrefix} onChange={(e) => setNodePrefix(e.target.value)} style={{ width: 130 }} />
         <span className="kv">账号</span>
@@ -224,19 +249,28 @@ export default function OpcuaPanel() {
         <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: 150 }}
           placeholder={passwordSet ? '已设置，留空不修改' : '未设置'} />
       </Space>
+      {/^\w+:\/\/l1(:|\/|$)/i.test(endpoint.trim()) && (
+        <div className="warn-text" style={{ marginBottom: 10 }}>
+          l1 只是占位符，本机无法解析。请填写现场 L1/PLC 的 IP 地址（如 opc.tcp://10.112.26.xx:4840）。
+        </div>
+      )}
       <Space wrap style={{ marginBottom: 12 }}>
         <span className="kv">采样周期 ms</span>
         <InputNumber min={50} max={2000} step={50} value={tickMs} onChange={(v) => setTickMs(v ?? 200)} />
         <span className="kv">对时停走阈值 ms</span>
         <InputNumber min={100} max={60000} step={100} value={clockSkew} onChange={(v) => setClockSkew(v ?? 500)} />
       </Space>
+      <Space wrap style={{ marginBottom: 12 }}>
+        <span className="kv">手动卷号（无卷号点位时）</span>
+        <Input value={currentCoil} onChange={(e) => setCurrentCoil(e.target.value)} style={{ width: 150 }} placeholder="当前卷号" />
+        <Input value={nextCoil} onChange={(e) => setNextCoil(e.target.value)} style={{ width: 150 }} placeholder="下一卷号" />
+        <Button size="small" loading={busy === 'coils'} disabled={status?.mode !== 'opcua'} onClick={() => void doSetCoils()}>
+          更新卷号
+        </Button>
+        <span className="kv">首次连接也可在此填写，保存并连接时一并生效</span>
+      </Space>
 
       <div className="panel-title" style={{ marginTop: 8 }}>点位配置</div>
-      <div className="kv" style={{ marginBottom: 8, fontSize: 12 }}>
-        默认点位来自 `MeasurementDescriptions_标注.csv` 中技术方案标注为“是”的点位，并按 Input/Output 分类。
-        系数含义：现场值 × 系数 = 系统单位（kN / % / m·min⁻¹ / ℃ / mm / MPa）。多通道点位（如 IMPOC 屈服 5 通道）用逗号分隔，取中位数。
-        应用前必须配置：{REQUIRED}。写点位与许可位不在标注表中，需要现场补充；缺失不会阻止保存，但应用时会被拒绝。
-      </div>
       <Table size="small" rowKey="id" pagination={false} dataSource={rows} columns={columns} />
       <Space style={{ marginTop: 8 }}>
         <Button size="small" icon={<PlusOutlined />} onClick={() => setRows([...rows, { id: seq++, key: '', label: '', direction: 'Input', names: '', scale: 1 }])}>新增点位</Button>

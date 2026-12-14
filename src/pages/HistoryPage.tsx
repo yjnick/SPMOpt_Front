@@ -206,7 +206,6 @@ export default function HistoryPage() {
                 {appText(String(feat.applicability ?? detailGroup?.applicability ?? 'normal'))} / {feat.confidence !== undefined ? String(feat.confidence) : detailGroup?.confidence ?? '—'}
               </Descriptions.Item>
               <Descriptions.Item label="轧制力 当前/AI/实际">{detail.curForce} / {detail.aiForce} / {detail.actForce} kN</Descriptions.Item>
-              <Descriptions.Item label="机理模型对照">{detailGroup?.mechanismForce ?? '—'} kN</Descriptions.Item>
               <Descriptions.Item label="过渡段 / 超差段">{Math.round(detail.transition)} m / {Math.round(detail.overLen)} m</Descriptions.Item>
               <Descriptions.Item label="延伸率达标时间">{detail.timeToTarget == null ? '—' : `${detail.timeToTarget} s`}</Descriptions.Item>
               <Descriptions.Item label="限幅触发">{detail.limitHits} 次{detail.limitDetail?.length ? `：${detail.limitDetail.map((h) => `${h.reason} ${h.from}→${h.to}`).join('；')}` : ''}</Descriptions.Item>

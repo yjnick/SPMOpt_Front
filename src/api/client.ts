@@ -10,6 +10,14 @@ export function wsUrl(): string {
   return `${proto}://${window.location.host}/ws`;
 }
 
+/** 日志实时推送 WebSocket；浏览器不能带自定义请求头，角色放 query。 */
+export function logWsUrl(role: string): string {
+  const q = `?role=${encodeURIComponent(role)}`;
+  if (BASE) return BASE.replace(/^http/, 'ws') + `/ws/logs${q}`;
+  const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${proto}://${window.location.host}/ws/logs${q}`;
+}
+
 const ROLE_KEY = 'spmopt.role';
 const USER_KEY = 'spmopt.user';
 

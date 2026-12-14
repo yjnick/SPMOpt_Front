@@ -119,7 +119,7 @@ export default function AddGradeModal({ open, groups, onCancel, onOk }: Props) {
         <Form.Item name="source" style={{ marginBottom: 8 }}>
           <Radio.Group>
             <Radio value="similar">相似钢种映射</Radio>
-            <Radio value="mechanism">机理模型估算</Radio>
+            <Radio value="mechanism">无训练模型（按当前设定查表）</Radio>
           </Radio.Group>
         </Form.Item>
         {source === 'similar' ? (
@@ -130,7 +130,7 @@ export default function AddGradeModal({ open, groups, onCancel, onOk }: Props) {
         ) : null}
         <div className="kv" style={{ marginBottom: 12, fontSize: 12 }}>
           新钢种没有训练样本。相似钢种映射由后端按当前设定比例换算借用分组的 AI 值，张力预抬幅度和回升斜率乘 {SAFETY_MARGIN} 作为安全裕量；
-          机理估算在模型接入前暂以当前设定为稳态值。新分组影子次数从 0 开始，默认不允许自动，下一卷为机理估算时自动模式会回退手动。
+          无训练模型时以当前设定为稳态值查表执行，不允许自动。新分组影子次数从 0 开始。
         </div>
 
         <Divider orientation="left" plain style={{ margin: '4px 0 12px' }}>安全限幅（按当前设定预填，可修改）</Divider>

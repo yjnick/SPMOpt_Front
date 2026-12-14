@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { App, Button, Col, InputNumber, Row, Select, Space, Table, Tag, Tooltip } from 'antd';
-import { PauseOutlined, CaretRightOutlined } from '@ant-design/icons';
+import { App, Button, Col, Dropdown, InputNumber, Row, Select, Space, Table, Tag, Tooltip } from 'antd';
+import { PauseOutlined, CaretRightOutlined, DownloadOutlined } from '@ant-design/icons';
 import { errText, useStore } from '../store/AppStore';
 import SwitchCurve from '../components/SwitchCurve';
 import { appText } from '../components/ModeSwitch';
@@ -58,6 +58,7 @@ export default function MonitorPage() {
   const execSp = useAi ? exec : p?.current ?? null;
   const dist = -s.weldPos;
   const eta = dist > 0 ? dist / (Math.max(s.lineSpeed, 1) / 60) : 0;
+  const simOnly = s.gatewayMode === 'sim';
   const manualMode = s.mode === 'manual' && s.lockedMode !== 'auto';
   const canEdit = manualMode && s.lockedMode === null && !!p;
 
@@ -83,7 +84,7 @@ export default function MonitorPage() {
         const v = r.key === 'elong' ? s.nextCoil.targetElong.toFixed(2) : fmt(r.field && p?.ai[r.field]);
         if (r.key !== 'force' || !p || p.explain.lgbmForce === 0) return <span className="ai">{v}</span>;
         return (
-          <Tooltip title={<div>LightGBM：{p.explain.lgbmForce} kN<br />多元回归：{p.explain.mlrForce} kN<br />机理模型：{p.explain.mechanismForce} kN（偏差 {p.explain.mechanismDev}%）{p.explain.forceInterval?.length === 2 && <><br />预测区间 10–90%：{p.explain.forceInterval[0]}–{p.explain.forceInterval[1]} kN</>}</div>}>
+          <Tooltip title={<div>LightGBM：{p.explain.lgbmForce} kN<br />多元回归：{p.explain.mlrForce} kN{p.explain.forceInterval?.length === 2 && <><br />预测区间 10–90%：{p.explain.forceInterval[0]}–{p.explain.forceInterval[1]} kN</>}</div>}>
             <span className="ai" style={{ borderBottom: '1px dashed' }}>{v}</span>
           </Tooltip>
         );
@@ -209,6 +210,21 @@ export default function MonitorPage() {
               <span className="kv">线速度</span><span>{s.lineSpeed.toFixed(0)} m/min</span>
               <span className="kv">当前：</span><Tag color={s.stage === 0 ? 'default' : 'blue'}>{STAGE_NAME[s.stage] ?? STAGE_NAME[0]}</Tag>
             </Space>
+            <div style={{ marginTop: 8 }}>
+              <Dropdown
+                menu={{
+                  items: [
+                    { key: '30', label: '最近 30 分钟' },
+                    { key: '60', label: '最近 1 小时' },
+                    { key: '240', label: '最近 4 小时' },
+                    { key: '1440', label: '最近 24 小时' },
+                  ],
+                  onClick: ({ key }) => run(() => s.exportRealtime(Number(key))),
+                }}
+              >
+                <Button size="small" icon={<DownloadOutlined />}>导出实时计算数据</Button>
+              </Dropdown>
+            </div>
           </Col>
         </Row>
       </div>
@@ -252,9 +268,11 @@ export default function MonitorPage() {
             <div className="panel-title">
               四段式切换曲线
               <span style={{ float: 'right', fontWeight: 400 }}>
-                <Button size="small" icon={s.running ? <PauseOutlined /> : <CaretRightOutlined />} onClick={() => run(() => s.setRunning(!s.running))}>
-                  {s.running ? '暂停演示' : '继续演示'}
-                </Button>
+                <Tooltip title={simOnly ? undefined : '现场网关模式下不能暂停/继续'}>
+                  <Button size="small" disabled={!simOnly} icon={s.running ? <PauseOutlined /> : <CaretRightOutlined />} onClick={() => run(() => s.setRunning(!s.running))}>
+                    {s.running ? '暂停演示' : '继续演示'}
+                  </Button>
+                </Tooltip>
               </span>
             </div>
             {p && execSp && s.curve.length > 0 ? (
@@ -274,8 +292,10 @@ export default function MonitorPage() {
             <Space size={4}>
               <span className="kv">演示工况：</span>
               <Button size="small" onClick={() => run(() => s.setModelOnline(!s.modelOnline))}>{s.modelOnline ? '模拟模型离线' : '恢复模型在线'}</Button>
-              <Select size="small" value={s.weldSignal} style={{ width: 150 }} onChange={(v) => run(() => s.setWeldSignal(v))}
-                options={[{ value: 'detector', label: '焊缝：检测装置' }, { value: 'tracking', label: '焊缝：位置跟踪' }, { value: 'lost', label: '焊缝：双失效' }]} />
+              <Tooltip title={simOnly ? undefined : '现场网关的焊缝信号来自 L1，不能手动切换'}>
+                <Select size="small" value={s.weldSignal} disabled={!simOnly} style={{ width: 150 }} onChange={(v) => run(() => s.setWeldSignal(v))}
+                  options={[{ value: 'detector', label: '焊缝：检测装置' }, { value: 'tracking', label: '焊缝：位置跟踪' }, { value: 'lost', label: '焊缝：双失效' }]} />
+              </Tooltip>
             </Space>
           </span>
         </div>

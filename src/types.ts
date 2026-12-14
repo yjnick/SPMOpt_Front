@@ -27,10 +27,10 @@ export interface SetPoint {
 
 export interface SystemParams {
   shadowThreshold: number; // 自动模式影子次数门槛
-  mechanismDevThreshold: number; // 机理对照偏差阈值 %
+  mechanismDevThreshold: number; // 已停用，保留字段兼容旧配置
   aiDevWarn: number; // AI 与当前设定偏差提示阈值 %
   calcTimeout: number; // 预设计算超时 s
-  allowAutoOnMechanism: boolean;
+  allowAutoOnMechanism: boolean; // 已停用，保留字段兼容旧配置
   stableLen: number; // 延伸率稳定判据：连续长度 m
   stableTol: number; // 延伸率稳定判据：允许偏差 ±%
 }
@@ -57,7 +57,6 @@ export interface ModelGroup {
   borrowFrom?: string | null;
   allowAuto: boolean;
   confidence: number;
-  mechanismForce: number; // 机理模型估算轧制力
   lgbmForce: number;
   mlrForce: number;
 }
@@ -110,8 +109,6 @@ export interface LimitHit {
 export interface Explain {
   lgbmForce: number;
   mlrForce: number;
-  mechanismForce: number;
-  mechanismDev: number; // %
   topFeatures: Record<string, unknown>[];
   forceInterval?: number[]; // 轧制力 10%–90% 预测区间 kN
 }
@@ -165,6 +162,9 @@ export interface RuntimeState {
   pdiElong?: number | null;
   calcMs: number;
   running: boolean;
+  gatewayMode: 'sim' | 'opcua';
+  gatewayConnected: boolean;
+  gatewayWriteReady: boolean;
 }
 
 export interface InterlockItem {
@@ -293,6 +293,11 @@ export interface OpcuaStatus {
   endpoint?: string | null;
   facility: string;
   tagCount: number;
+  writeReady: boolean;
+  writeMissing: string[];
+  currentCoil?: string | null;
+  nextCoil?: string | null;
+  monitorOnly: boolean;
   tip?: string | null;
 }
 
@@ -300,4 +305,13 @@ export interface OpcuaStatus {
 export interface OpcuaValues {
   mode: 'sim' | 'opcua';
   values: Record<string, unknown>;
+}
+
+export type LogLevel = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL';
+
+export interface LogEntry {
+  ts: string;
+  level: LogLevel;
+  logger: string;
+  message: string;
 }

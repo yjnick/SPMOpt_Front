@@ -10,7 +10,7 @@ import type { GroupCreate, ModelGroup, SafetyLimit, SetPoint } from '../types';
 
 function statusTag(g: ModelGroup, shadowThreshold: number) {
   if (g.applicability === 'similar') return <Tag color="gold">借用</Tag>;
-  if (g.applicability === 'mechanism') return <Tag color="orange">机理估算</Tag>;
+  if (g.applicability === 'mechanism') return <Tag color="orange">无模型</Tag>;
   if (g.applicability === 'fallback') return <Tag color="red">禁用</Tag>;
   if (g.shadowCount >= shadowThreshold) return <Tag color="green">可自动</Tag>;
   return <Tag color="blue">影子中</Tag>;

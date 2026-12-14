@@ -6,7 +6,7 @@ import type {
   SetPoint, SwitchEvent, SystemParams, TransitionDist, WeldSignal, OpcuaConfig, OpcuaConfigInput,
   OpcuaStatus, OpcuaTestResult, OpcuaValues,
 } from '../types';
-import { api, ApiError, getRole, getUser, setRoleStorage, setUserStorage } from '../api/client';
+import { API, api, ApiError, getRole, getUser, setRoleStorage, setUserStorage } from '../api/client';
 import { connectWs, type WsMessage } from '../api/ws';
 import { mergeTrace, POS_START, type TracePoint } from '../lib/curve';
 
@@ -69,9 +69,12 @@ interface Store extends RuntimeState {
   saveOpcuaConfig: (body: OpcuaConfigInput) => Promise<OpcuaConfig>;
   getOpcuaStatus: () => Promise<OpcuaStatus>;
   testOpcua: (body?: OpcuaConfigInput) => Promise<OpcuaTestResult>;
-  applyOpcua: () => Promise<OpcuaStatus>;
+  applyOpcua: (body?: OpcuaConfigInput, coils?: { current: string; next: string }) => Promise<OpcuaStatus>;
+  setOpcuaCoils: (coils: { current: string; next: string }) => Promise<OpcuaStatus>;
   useSim: () => Promise<OpcuaStatus>;
   getOpcuaValues: () => Promise<OpcuaValues>;
+  /** 导出最近 N 分钟的实时计算数据 CSV */
+  exportRealtime: (minutes?: number) => Promise<void>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -104,6 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [traceVer, setTraceVer] = useState(0);
   const traceRef = useRef<TracePoint[]>([]);
   const coilRef = useRef<string | null>(null);
+  const gatewayRef = useRef<string | null>(null);
 
   // ---------- 拉取 ----------
   const refreshState = useCallback(async () => {
@@ -132,11 +136,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const loadAll = useCallback(async () => {
     try {
-      await Promise.all([refreshState(), refreshGroups(), refreshParams(), refreshAlerts(), refreshEvents(), refreshKpi()]);
+      // 首屏只等监控必需的数据；KPI/漂移统计较重，放后台加载，不阻塞页面渲染
+      await Promise.all([refreshState(), refreshGroups(), refreshParams(), refreshAlerts(), refreshEvents()]);
       setLoadError(null);
     } catch (e) {
       setLoadError(errText(e));
+      return;
     }
+    void refreshKpi().catch(() => undefined);
   }, [refreshState, refreshGroups, refreshParams, refreshAlerts, refreshEvents, refreshKpi]);
 
   useEffect(() => {
@@ -159,10 +166,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       switch (m.type) {
         case 'runtime.snapshot': {
           const s = m.data as RuntimeState;
-          if (coilRef.current !== s.nextCoil.id) {
+          if (coilRef.current !== s.nextCoil.id || (gatewayRef.current !== null && gatewayRef.current !== s.gatewayMode)) {
             coilRef.current = s.nextCoil.id;
             traceRef.current = [];
+            setTraceVer((v) => v + 1);
           }
+          gatewayRef.current = s.gatewayMode;
           setRt(s);
           break;
         }
@@ -189,6 +198,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case 'preset.updated':
         case 'runtime.mode':
+          void refreshState();
+          void refreshAlerts();
+          break;
+        case 'gateway.changed':
+          traceRef.current = [];
+          coilRef.current = null;
+          gatewayRef.current = null;
+          setTraceVer((v) => v + 1);
           void refreshState();
           void refreshAlerts();
           break;
@@ -280,8 +297,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const getOpcuaStatus = useCallback(() => api<OpcuaStatus>('/opcua/status'), []);
   const testOpcua = useCallback((body?: OpcuaConfigInput) =>
     api<OpcuaTestResult>('/opcua/test', { method: 'POST', body: body ?? null }), []);
-  const applyOpcua = useCallback(async () => {
-    const st = await api<OpcuaStatus>('/opcua/apply', { method: 'POST', query: { confirm: true } });
+  const applyOpcua = useCallback(async (body?: OpcuaConfigInput, coils?: { current: string; next: string }) => {
+    const payload = (body || coils)
+      ? { ...(body ? { config: body } : {}), ...(coils ? { currentCoil: coils.current, nextCoil: coils.next } : {}) }
+      : undefined;
+    const st = await api<OpcuaStatus>('/opcua/apply', { method: 'POST', query: { confirm: true }, body: payload });
+    await refreshState();
+    return st;
+  }, [refreshState]);
+  const setOpcuaCoils = useCallback(async (coils: { current: string; next: string }) => {
+    const st = await api<OpcuaStatus>('/opcua/coils', { method: 'POST', body: coils });
     await refreshState();
     return st;
   }, [refreshState]);
@@ -291,6 +316,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return st;
   }, [refreshState]);
   const getOpcuaValues = useCallback(() => api<OpcuaValues>('/opcua/values'), []);
+  const exportRealtime = useCallback(async (minutes = 60) => {
+    const res = await fetch(`${API}/export/realtime.csv?minutes=${minutes}`, {
+      headers: { 'X-Role': getRole(), 'X-User': encodeURIComponent(getUser()) },
+    });
+    if (!res.ok) throw new ApiError(res.status, await res.text());
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SPMOpt_实时计算数据_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '')}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, []);
 
   const value = useMemo<Store | null>(() => {
     if (!rt || !params) return null;
@@ -298,12 +338,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse,
       fetchInterlock, setMode, adoptAi, revertCurrent, overrideField, sim: sim as Store['sim'], setRunning, setModelOnline, setWeldSignal,
       updateGroup, updateLimit, addGroup, removeGroup, updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
-      getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim, getOpcuaValues,
+      getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, setOpcuaCoils, useSim, getOpcuaValues,
+      exportRealtime,
     };
   }, [rt, connected, role, setRole, user, setUser, curve, groups, params, alerts, events, eventsTotal, kpi, drift, dist, groupOf, groupInUse, fetchInterlock,
     setMode, adoptAi, revertCurrent, overrideField, sim, setRunning, setModelOnline, setWeldSignal, updateGroup, updateLimit, addGroup, removeGroup,
     updateParams, ackAlert, refreshEvents, refreshKpi, getEvent, tagSample, tagQuality, reviewModels,
-    getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, useSim, getOpcuaValues]);
+    getOpcuaConfig, saveOpcuaConfig, getOpcuaStatus, testOpcua, applyOpcua, setOpcuaCoils, useSim, getOpcuaValues,
+    exportRealtime]);
 
   if (!value) {
     return (
